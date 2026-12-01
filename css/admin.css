@@ -1913,3 +1913,32 @@ label[for="foto1"]::after {
 @media (max-width: 359.98px) {
     #cotizaciones .cot-stats { grid-template-columns: 1fr; }
 }
+
+/* Perfil: botón de editar nombre */
+.sidebar .mt-auto .btn.perfil-editar {
+    flex: 0 0 auto;
+    display: inline-flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    min-width: 36px;
+    height: 36px;
+    min-height: 36px;
+    margin: 0 !important;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: var(--bs-tertiary-bg);
+    color: var(--bs-secondary-color);
+    line-height: 1;
+}
+.sidebar .mt-auto .btn.perfil-editar i { margin: 0 !important; font-size: 0.85rem; }
+.sidebar .mt-auto .btn.perfil-editar:hover:not(:disabled) {
+    background: var(--bs-body-color);
+    color: var(--bs-body-bg);
+    transform: none;
+}
+@media (max-width: 991.98px) {
+    .sidebar .mt-auto .btn.perfil-editar { width: 44px; min-width: 44px; height: 44px; min-height: 44px; }
+}

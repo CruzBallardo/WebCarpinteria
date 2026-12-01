@@ -102,11 +102,14 @@
 
         <div class="mt-auto pt-3 border-top">
             <div class="d-flex align-items-center gap-2 px-2 mb-3">
-                <span class="avatar">A</span>
-                <div class="lh-sm">
-                    <strong class="d-block small">Administrador</strong>
-                    <span class="small text-secondary">Panel de control</span>
+                <span class="avatar" id="adminAvatar">A</span>
+                <div class="lh-sm flex-grow-1" style="min-width:0">
+                    <strong class="d-block small text-truncate" id="adminNombre">Administrador</strong>
+                    <span class="d-block small text-secondary text-truncate" id="adminCorreo">Panel de control</span>
                 </div>
+                <button type="button" class="btn perfil-editar" id="btnEditarPerfil" aria-label="Editar mi nombre" title="Editar mi nombre">
+                    <i class="fa-solid fa-pen"></i>
+                </button>
             </div>
             <a href="catalogo.html" class="btn btn-sm btn-outline-secondary w-100">
                 <i class="fa-solid fa-arrow-up-right-from-square me-1"></i> Ver catálogo público
@@ -123,7 +126,7 @@
 
     <!-- Bienvenida -->
     <section id="inicio" class="mb-5">
-        <h1 class="h3 fw-bold">Bienvenido, Administrador</h1>
+        <h1 class="h3 fw-bold">Bienvenido, <span id="adminSaludo">Administrador</span></h1>
         <p class="text-secondary mb-3">
             Gestiona tus productos, revisa las opiniones de tus clientes y
             mantén el control de las solicitudes de cotización.
@@ -651,6 +654,29 @@
     </main>
 </div> <!-- /.admin-layout -->
 
+<div class="modal fade" id="modalPerfil" tabindex="-1" aria-labelledby="modalPerfilTitulo" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 class="modal-title h5" id="modalPerfilTitulo">Tu nombre</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <div class="modal-body">
+                <form id="formPerfil" novalidate>
+                    <label for="perfilNombre" class="form-label">¿Cómo quieres que te llamemos?</label>
+                    <input type="text" class="form-control" id="perfilNombre" maxlength="60" autocomplete="name" placeholder="Ej. Carlos Barrientos">
+                    <div class="form-text">Aparece en el saludo y en tu perfil. Si lo dejas vacío, usaremos tu correo.</div>
+                    <div id="perfilAlerta" class="alert alert-danger small py-2 mt-3 mb-0" role="alert" hidden></div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+                <button type="button" class="btn btn-sm btn-success" id="btnGuardarPerfil">Guardar</button>
+            </div>
+        </div>
+    </div>
+</div>
+
 <div class="modal fade" id="modalTrabajo" tabindex="-1" aria-labelledby="modalTrabajoTitulo" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content">
@@ -688,6 +714,7 @@
     <script src="js/db.js"></script>
     <script src="js/tema.js"></script>
     <script src="js/auth.js"></script>
+    <script src="js/perfil-admin.js"></script>
     <script src="js/admin.js"></script>
     <script src="js/productos-db.js"></script>
     <script src="js/productos-admin.js"></script>
