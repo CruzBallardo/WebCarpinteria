@@ -6,9 +6,9 @@
 
     const $ = id => document.getElementById(id);
     const filtroEl = $('filtroFacturas');
-    const modalEl = $('modalFactura');
-    const modal = new bootstrap.Modal(modalEl);
+    const modalEl = $('modalFactura');      // puede no existir si el HTML del modal se perdió en el rediseño
     const detalleEl = $('facDetalle');
+    const raiz = $('facturacion') || document;
 
     const BUCKET_TICKETS = 'tickets';
     const BUCKET_EMITIDAS = 'facturas-emitidas';
@@ -23,31 +23,312 @@
 
     let facturas = [];
     let abierta = null; // id de la solicitud abierta en el modal
+    let modal = null;
+
+    // El modal se crea solo cuando se necesita (así un modal faltante no tumba todo el script)
+    const getModal = () => modal || (modal = bootstrap.Modal.getOrCreateInstance(modalEl));
+
+    // Ejecuta un paso "decorativo": si falla, lo avisa en consola pero no bloquea la tabla
+    const seguro = (nombre, fn) => {
+        try { fn(); } catch (err) { console.error(`[facturación] ${nombre}:`, err); }
+    };
+
+    if (!filtroEl) {
+        tbody.innerHTML = '<tr><td colspan="6" class="text-center text-danger py-5">Falta el selector #filtroFacturas en el HTML.</td></tr>';
+        return;
+    }
+
+    // Al abrir el apartado solo se ven las pendientes (las tarjetas cambian el filtro)
+    const FILTRO_INICIAL = 'pendiente';
+    filtroEl.value = FILTRO_INICIAL;
 
     // ====== UTILIDADES ======
     const esc = s => String(s ?? '').replace(/[&<>"']/g, c =>
         ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-    const folio = f => f.id.slice(0, 8).toUpperCase();
-    const fechaHora = iso => new Date(iso).toLocaleString('es-MX', { dateStyle: 'medium', timeStyle: 'short' });
+    const folio = f => String(f.id ?? '').slice(0, 8).toUpperCase();
+    const fechaHora = iso => iso ? new Date(iso).toLocaleString('es-MX', { dateStyle: 'medium', timeStyle: 'short' }) : '—';
     const fechaSola = iso => {                       // 'YYYY-MM-DD' sin desfase de zona horaria
-        const [y, m, d] = iso.split('-').map(Number);
+        if (!iso) return '—';
+        const [y, m, d] = String(iso).slice(0, 10).split('-').map(Number);
         return new Date(y, m - 1, d).toLocaleDateString('es-MX', { dateStyle: 'medium' });
     };
-    const badge = e => `<span class="badge ${ESTADOS[e].cls}">${ESTADOS[e].txt}</span>`;
+    const badge = e => {
+        const s = ESTADOS[e] || { txt: e || 'Sin estado', cls: 'text-bg-secondary' };
+        return `<span class="badge ${s.cls}">${s.txt}</span>`;
+    };
+
+    /* ==========================================================
+       BARRA DE BÚSQUEDA, FILTROS, ORDEN Y PAGINACIÓN
+       (trabaja sobre `facturas`; no modifica los datos originales)
+       ========================================================== */
+    const conBarra = !!$('facBuscar');   // si aún no pegaste el HTML nuevo, la tabla funciona como antes
+
+    const OPCIONES = {
+        fecha: [
+            ['todas', 'Todas las fechas'],
+            ['hoy', 'Hoy'],
+            ['ayer', 'Ayer'],
+            ['7d', 'Últimos 7 días', '7 días'],
+            ['30d', 'Últimos 30 días', '30 días'],
+            ['mes', 'Este mes'],
+            ['mesAnt', 'Mes anterior', 'Mes ant.'],
+            ['anio', 'Este año'],
+            ['anioAnt', 'Año anterior', 'Año ant.'],
+            ['custom', 'Fecha personalizada', 'Personalizada'],
+        ],
+        orden: [
+            ['recientes', 'Más recientes'],
+            ['antiguas', 'Más antiguas'],
+            ['az', 'Cliente A–Z', 'A–Z'],
+            ['za', 'Cliente Z–A', 'Z–A'],
+        ],
+    };
+
+    const estadoInicial = () => ({ q: '', fecha: 'todas', desde: '', hasta: '', orden: 'recientes' });
+    let st = estadoInicial();
+    let pagina = 1, porPagina = 10;
+
+    const quitarAcentos = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+    const plural = (n, s, p) => `${n} ${n === 1 ? s : p}`;
+
+    const aFecha = v => {
+        if (!v) return null;
+        const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(v));
+        const d = m ? new Date(+m[1], +m[2] - 1, +m[3]) : new Date(v);
+        return isNaN(d.getTime()) ? null : d;
+    };
+    const inicioDia = d => new Date(d.getFullYear(), d.getMonth(), d.getDate());
+    const sumarDias = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
+
+    // Devuelve [inicio, fin) o null. En "custom" cualquiera de los extremos puede faltar.
+    function rangoFecha(clave, ahora, desde, hasta) {
+        const hoy = inicioDia(ahora), y = ahora.getFullYear(), m = ahora.getMonth();
+        switch (clave) {
+            case 'hoy': return [hoy, sumarDias(hoy, 1)];
+            case 'ayer': return [sumarDias(hoy, -1), hoy];
+            case '7d': return [sumarDias(hoy, -6), sumarDias(hoy, 1)];
+            case '30d': return [sumarDias(hoy, -29), sumarDias(hoy, 1)];
+            case 'mes': return [new Date(y, m, 1), new Date(y, m + 1, 1)];
+            case 'mesAnt': return [new Date(y, m - 1, 1), new Date(y, m, 1)];
+            case 'anio': return [new Date(y, 0, 1), new Date(y + 1, 0, 1)];
+            case 'anioAnt': return [new Date(y - 1, 0, 1), new Date(y, 0, 1)];
+            case 'custom': {
+                let a = aFecha(desde), b = aFecha(hasta);
+                if (a && b && a > b) [a, b] = [b, a];
+                return [a, b ? sumarDias(b, 1) : null];
+            }
+            default: return null;
+        }
+    }
+
+    function numerosPagina(actual, total) {
+        const set = new Set([1, total, actual - 1, actual, actual + 1]);
+        const arr = [...set].filter(n => n >= 1 && n <= total).sort((a, b) => a - b);
+        const out = [];
+        arr.forEach((n, i) => { if (i && n - arr[i - 1] > 1) out.push('…'); out.push(n); });
+        return out;
+    }
+
+    const hayFiltrosExtra = () => !!quitarAcentos(st.q) || st.fecha !== 'todas';
+
+    // Aplica estado (tu selector) + búsqueda + fecha, y después el orden
+    function listaFiltrada() {
+        const palabras = quitarAcentos(st.q).split(/\s+/).filter(Boolean);   // cada palabra debe aparecer, en cualquier orden
+        const rango = rangoFecha(st.fecha, new Date(), st.desde, st.hasta);
+        const usaRango = rango && (rango[0] || rango[1]);
+        const fl = filtroEl.value;
+        const orig = new Map(facturas.map((f, i) => [f, i]));
+
+        const lista = facturas.filter(f => {
+            if (fl !== 'todas' && f.estado !== fl) return false;
+            if (palabras.length) {
+                const texto = quitarAcentos([folio(f), f.razon_social, f.rfc, f.ticket, f.correo].join(' '));
+                if (!palabras.every(w => texto.includes(w))) return false;
+            }
+            if (usaRango) {
+                const d = aFecha(f.created_at);
+                if (!d) return false;
+                if (rango[0] && d < rango[0]) return false;
+                if (rango[1] && d >= rango[1]) return false;
+            }
+            return true;
+        });
+
+        const t = f => { const d = aFecha(f.created_at); return d ? d.getTime() : 0; };
+        const nombre = f => quitarAcentos(f.razon_social);
+        const porOrig = (a, b) => orig.get(a) - orig.get(b);
+        switch (st.orden) {
+            case 'antiguas': lista.sort((a, b) => t(a) - t(b) || porOrig(a, b)); break;
+            case 'az': lista.sort((a, b) => nombre(a).localeCompare(nombre(b), 'es') || porOrig(a, b)); break;
+            case 'za': lista.sort((a, b) => nombre(b).localeCompare(nombre(a), 'es') || porOrig(a, b)); break;
+            default: lista.sort((a, b) => t(b) - t(a) || porOrig(a, b));
+        }
+        return lista;
+    }
+
+    // Tarjetas: se cuentan con TODAS las solicitudes (no cambian con búsqueda, fecha ni selector)
+    function pintarTarjetas() {
+        if (!$('facStatPendiente')) return;
+        const pend = facturas.filter(f => f.estado === 'pendiente').length;
+        const proc = facturas.filter(f => f.estado === 'en_proceso').length;
+        const fin = facturas.filter(f => f.estado === 'finalizada').length;
+        const total = facturas.length;
+        const pct = n => (total ? `${Math.round((n / total) * 100)}% del total` : '\u00a0');
+        const set = (id, valor, nota) => {
+            const el = $(id);
+            if (!el) return;                         // si falta una tarjeta en el HTML, no truena la tabla
+            el.classList.remove('sk');
+            el.textContent = valor;
+            const notaEl = $(id + 'Nota');
+            if (notaEl) notaEl.textContent = nota;
+        };
+        set('facStatPendiente', pend, pct(pend));
+        set('facStatProceso', proc, pct(proc));
+        set('facStatFinalizada', fin, pct(fin));
+        set('facStatTotal', total, total ? `${pend + proc} por atender` : 'Sin solicitudes');
+    }
+
+    function tarjetasSinDatos() {
+        ['facStatPendiente', 'facStatProceso', 'facStatFinalizada', 'facStatTotal'].forEach(id => {
+            const el = $(id);
+            if (!el) return;
+            el.classList.remove('sk');
+            el.textContent = '—';
+            const notaEl = $(id + 'Nota');
+            if (notaEl) notaEl.textContent = '\u00a0';
+        });
+    }
+
+    // Resalta la tarjeta que corresponde al filtro de estado actual
+    function marcarTarjetaActiva() {
+        raiz.querySelectorAll('.fac-stat[data-fac-filtro]').forEach(el => {
+            const activa = el.dataset.facFiltro === filtroEl.value;
+            el.classList.toggle('activa', activa);
+            el.setAttribute('aria-pressed', activa ? 'true' : 'false');
+        });
+    }
+
+    function pintarControles() {
+        if (!conBarra) return;
+        document.querySelectorAll('[data-fac-dd]').forEach(dd => {
+            const key = dd.dataset.facDd, def = estadoInicial()[key];
+            dd.querySelectorAll('.dropdown-item').forEach(it => it.classList.toggle('selected', it.dataset.valor === st[key]));
+            const op = OPCIONES[key].find(o => o[0] === st[key]);
+            const pill = dd.querySelector('.fac-dd-valor');
+            const activo = st[key] !== def;
+            if (pill) {
+                pill.hidden = !activo;
+                pill.textContent = activo && op ? (op[2] || op[1]) : '';
+            }
+            dd.querySelector('.btn').classList.toggle('activo', activo);
+        });
+        if ($('facFechaCustom')) $('facFechaCustom').hidden = st.fecha !== 'custom';
+        if ($('facLimpiar')) $('facLimpiar').disabled = JSON.stringify(st) === JSON.stringify(estadoInicial()) && filtroEl.value === FILTRO_INICIAL;
+    }
+
+    function ocultarPie() {
+        if (!conBarra) return;
+        if ($('facPie')) $('facPie').hidden = true;
+        if ($('facResumen')) $('facResumen').textContent = '';
+    }
+
+    function pintarPie(total, paginas, ini, cuantas) {
+        if (!conBarra) return;
+        const resumen = $('facResumen'), pie = $('facPie');
+        if (resumen) {
+            resumen.textContent = total === facturas.length
+                ? plural(total, 'solicitud', 'solicitudes')
+                : `${plural(total, 'solicitud encontrada', 'solicitudes encontradas')} de ${facturas.length}`;
+        }
+        if (!pie) return;
+        pie.hidden = total === 0;
+        if (pie.hidden) return;
+        $('facInfo').textContent = `Mostrando ${ini + 1}–${ini + cuantas} de ${plural(total, 'solicitud', 'solicitudes')} · Página ${pagina} de ${paginas}`;
+        $('facPorPagina').value = String(porPagina);
+
+        const ul = $('facPaginacion');
+        if (paginas <= 1) { ul.innerHTML = ''; return; }
+        const item = (html, p, { activo = false, deshabilitado = false, label = '' } = {}) =>
+            `<li class="page-item${activo ? ' active' : ''}${deshabilitado ? ' disabled' : ''}"><button type="button" class="page-link" ${p ? `data-pagina="${p}"` : 'tabindex="-1"'} ${label ? `aria-label="${label}"` : ''} ${activo ? 'aria-current="page"' : ''}>${html}</button></li>`;
+        ul.innerHTML =
+            item('<i class="fa-solid fa-chevron-left"></i>', pagina - 1, { deshabilitado: pagina === 1, label: 'Página anterior' }) +
+            numerosPagina(pagina, paginas).map(n => (n === '…' ? item('…', 0, { deshabilitado: true }) : item(n, n, { activo: n === pagina }))).join('') +
+            item('<i class="fa-solid fa-chevron-right"></i>', pagina + 1, { deshabilitado: pagina === paginas, label: 'Página siguiente' });
+    }
+
+    function limpiarFiltros() {
+        st = estadoInicial();
+        pagina = 1;
+        $('facBuscar').value = '';
+        if ($('facDesde')) $('facDesde').value = '';
+        if ($('facHasta')) $('facHasta').value = '';
+        filtroEl.value = FILTRO_INICIAL;
+        render();
+    }
+
+    function construirBarra() {
+        document.querySelectorAll('[data-fac-dd]').forEach(dd => {
+            const key = dd.dataset.facDd;
+            const cont = dd.querySelector('[data-fac-items]');
+            if (!cont || !OPCIONES[key]) return;
+            cont.innerHTML = OPCIONES[key]
+                .map(([v, t]) => `<button type="button" class="dropdown-item" data-key="${key}" data-valor="${v}">${t}<i class="fa-solid fa-check"></i></button>`)
+                .join('');
+        });
+
+        $('facBuscar').addEventListener('input', e => { st.q = e.target.value; pagina = 1; render(); });
+        if ($('facPorPagina')) $('facPorPagina').addEventListener('change', e => { porPagina = Number(e.target.value) || 10; pagina = 1; render(); });
+
+        const alCambiarFecha = () => {
+            st.desde = $('facDesde').value;
+            st.hasta = $('facHasta').value;
+            $('facHasta').min = st.desde || '';
+            $('facDesde').max = st.hasta || '';
+            pagina = 1;
+            render();
+        };
+        if ($('facDesde') && $('facHasta')) {
+            $('facDesde').addEventListener('change', alCambiarFecha);
+            $('facHasta').addEventListener('change', alCambiarFecha);
+        }
+
+        raiz.addEventListener('click', e => {
+            const item = e.target.closest('.dropdown-item[data-key]');
+            if (item) {
+                st[item.dataset.key] = item.dataset.valor;
+                pagina = 1;
+                if (item.dataset.key === 'fecha' && item.dataset.valor !== 'custom') {
+                    bootstrap.Dropdown.getOrCreateInstance(item.closest('[data-fac-dd]').querySelector('.btn')).hide();
+                }
+                render();
+                if (item.dataset.valor === 'custom' && $('facDesde')) $('facDesde').focus();
+                return;
+            }
+            if (e.target.closest('#facLimpiar') || e.target.closest('[data-fac="limpiar"]')) { limpiarFiltros(); return; }
+            const pag = e.target.closest('[data-pagina]');
+            if (pag) { pagina = Number(pag.dataset.pagina); render(); }
+        });
+    }
 
     // ====== CARGAR ======
     async function cargar() {
         tbody.innerHTML = '<tr><td colspan="6" class="text-center text-secondary py-5">Cargando…</td></tr>';
-        const { data, error } = await db
-            .from('facturas').select('*').order('created_at', { ascending: false }).limit(500);
+        seguro('ocultarPie', ocultarPie);
 
-        if (error) {
-            console.error(error);
-            tbody.innerHTML = '<tr><td colspan="6" class="text-center text-danger py-5">No se pudieron cargar las solicitudes.</td></tr>';
-            return;
+        try {
+            if (typeof db === 'undefined') throw new Error('No se encontró la conexión a la base de datos (variable "db").');
+
+            const { data, error } = await db
+                .from('facturas').select('*').order('created_at', { ascending: false }).limit(500);
+            if (error) throw error;
+
+            facturas = data || [];
+            render();
+        } catch (err) {
+            console.error('[facturación] cargar:', err);
+            tbody.innerHTML = `<tr><td colspan="6" class="text-center text-danger py-5">No se pudieron cargar las solicitudes.<br><small>${esc(err && err.message ? err.message : err)}</small></td></tr>`;
+            seguro('tarjetasSinDatos', tarjetasSinDatos);
         }
-        facturas = data || [];
-        render();
     }
 
     // ====== TABLA ======
@@ -57,13 +338,32 @@
         if ($('statFacturas')) $('statFacturas').textContent = pend + proc;
         if ($('statFacturasDetalle')) $('statFacturasDetalle').textContent = `${pend} pendiente${pend === 1 ? '' : 's'} · ${proc} en proceso`;
 
-        const fl = filtroEl.value;
-        const lista = facturas.filter(f => fl === 'todas' || f.estado === fl);
+        // Decoración: si algo de esto falla, la tabla se pinta de todos modos
+        seguro('pintarTarjetas', pintarTarjetas);
+        seguro('pintarControles', pintarControles);
+        seguro('marcarTarjetaActiva', marcarTarjetaActiva);
 
-        if (!lista.length) {
-            const msg = { pendiente: 'No hay facturas pendientes.', en_proceso: 'No hay facturas en proceso.',
-                          finalizada: 'Aún no hay facturas finalizadas.', todas: 'Aún no hay solicitudes de factura.' }[fl];
-            tbody.innerHTML = `<tr><td colspan="6" class="text-center text-secondary py-5">${msg}</td></tr>`;
+        const fl = filtroEl.value;
+        const filtradas = listaFiltrada();
+        const total = filtradas.length;
+        const tam = conBarra ? porPagina : Infinity;
+        const paginas = Math.max(1, Math.ceil(total / tam));
+        if (pagina > paginas) pagina = paginas;
+        const ini = (pagina - 1) * (conBarra ? porPagina : 0);
+        const lista = conBarra ? filtradas.slice(ini, ini + porPagina) : filtradas;
+
+        if (!total) {
+            if (conBarra && hayFiltrosExtra() && facturas.length) {
+                tbody.innerHTML = '<tr><td colspan="6" class="text-center text-secondary py-5">Ninguna solicitud coincide con la búsqueda o los filtros.<br><button type="button" class="fac-link mt-2" data-fac="limpiar">Limpiar filtros</button></td></tr>';
+            } else {
+                const msg = { pendiente: 'No hay facturas pendientes.', en_proceso: 'No hay facturas en proceso.',
+                              finalizada: 'Aún no hay facturas finalizadas.', todas: 'Aún no hay solicitudes de factura.' }[fl] || 'No hay solicitudes.';
+                tbody.innerHTML = `<tr><td colspan="6" class="text-center text-secondary py-5">${msg}</td></tr>`;
+            }
+            seguro('pintarPie', () => {
+                pintarPie(0, 1, 0, 0);
+                if (conBarra && $('facResumen')) $('facResumen').textContent = facturas.length ? 'Sin resultados' : '';
+            });
             return;
         }
 
@@ -90,6 +390,8 @@
                     </button>` : ''}
                 </td>
             </tr>`).join('');
+
+        seguro('pintarPie', () => pintarPie(total, paginas, ini, lista.length));
     }
 
     // ====== DETALLE ======
@@ -171,6 +473,7 @@
     }
 
     function pintarModal(f) {
+        if (!detalleEl) return;
         detalleEl.innerHTML = `
             <div class="d-flex justify-content-between align-items-start mb-3">
                 <div>
@@ -215,9 +518,13 @@
     function abrirDetalle(id) {
         const f = facturas.find(x => x.id === id);
         if (!f) return;
+        if (!modalEl || !detalleEl) {
+            alert('Falta el HTML del modal (#modalFactura y #facDetalle). Revisa que no se haya borrado al rediseñar la página.');
+            return;
+        }
         abierta = id;
         pintarModal(f);
-        modal.show();
+        getModal().show();
     }
 
     // ====== ARCHIVOS (URLs firmadas: los buckets son privados) ======
@@ -314,36 +621,55 @@
         }
     });
 
-    detalleEl.addEventListener('click', async e => {
-        const f = facturas.find(x => x.id === abierta);
-        if (!f) return;
+    if (detalleEl) {
+        detalleEl.addEventListener('click', async e => {
+            const f = facturas.find(x => x.id === abierta);
+            if (!f) return;
 
-        const copiar = e.target.closest('[data-copy]');
-        if (copiar) {
-            try {
-                await navigator.clipboard.writeText(copiar.dataset.copy);
-                const i = copiar.querySelector('i');
-                i.className = 'fa-solid fa-check text-success';
-                setTimeout(() => { i.className = 'fa-regular fa-copy'; }, 1200);
-            } catch (_) { alert('No se pudo copiar. Selecciona el texto manualmente.'); }
-            return;
-        }
+            const copiar = e.target.closest('[data-copy]');
+            if (copiar) {
+                try {
+                    await navigator.clipboard.writeText(copiar.dataset.copy);
+                    const i = copiar.querySelector('i');
+                    i.className = 'fa-solid fa-check text-success';
+                    setTimeout(() => { i.className = 'fa-regular fa-copy'; }, 1200);
+                } catch (_) { alert('No se pudo copiar. Selecciona el texto manualmente.'); }
+                return;
+            }
 
-        const arch = e.target.closest('[data-bucket]');
-        if (arch) return abrirArchivo(arch.dataset.bucket, arch.dataset.path);
+            const arch = e.target.closest('[data-bucket]');
+            if (arch) return abrirArchivo(arch.dataset.bucket, arch.dataset.path);
 
-        const acc = e.target.closest('[data-accion]');
-        if (!acc) return;
-        const a = acc.dataset.accion;
+            const acc = e.target.closest('[data-accion]');
+            if (!acc) return;
+            const a = acc.dataset.accion;
 
-        if (a === 'finalizar') return finalizar(f);
-        if (acc.dataset.reabrir && !confirm('¿Reabrir esta solicitud? Pasará a "En proceso" y se conservarán los archivos cargados.')) return;
-        cambiarEstado(f, a);
+            if (a === 'finalizar') return finalizar(f);
+            if (acc.dataset.reabrir && !confirm('¿Reabrir esta solicitud? Pasará a "En proceso" y se conservarán los archivos cargados.')) return;
+            cambiarEstado(f, a);
+        });
+    }
+
+    // Tarjetas de estadísticas: filtran la tabla por estado
+    const filtrarDesdeTarjeta = el => {
+        filtroEl.value = el.dataset.facFiltro;
+        pagina = 1;
+        render();
+    };
+    raiz.addEventListener('click', e => {
+        const t = e.target.closest('.fac-stat[data-fac-filtro]');
+        if (t) filtrarDesdeTarjeta(t);
+    });
+    raiz.addEventListener('keydown', e => {
+        if (e.key !== 'Enter' && e.key !== ' ') return;
+        const t = e.target.closest('.fac-stat[data-fac-filtro]');
+        if (t) { e.preventDefault(); filtrarDesdeTarjeta(t); }
     });
 
-    modalEl.addEventListener('hidden.bs.modal', () => { abierta = null; });
-    filtroEl.addEventListener('change', render);
-    $('btnRefrescarFac').addEventListener('click', cargar);
+    if (modalEl) modalEl.addEventListener('hidden.bs.modal', () => { abierta = null; });
+    filtroEl.addEventListener('change', () => { pagina = 1; render(); });
+    if ($('btnRefrescarFac')) $('btnRefrescarFac').addEventListener('click', cargar);
 
+    if (conBarra) seguro('construirBarra', construirBarra);
     cargar();
 })();

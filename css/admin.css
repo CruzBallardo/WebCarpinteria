@@ -1942,3 +1942,273 @@ label[for="foto1"]::after {
 @media (max-width: 991.98px) {
     .sidebar .mt-auto .btn.perfil-editar { width: 44px; min-width: 44px; height: 44px; min-height: 44px; }
 }
+/* ==============================
+   Facturación: buscador, filtros, orden y paginación
+   (agregar AL FINAL de tu CSS). Limitado a #facturacion.
+   ============================== */
+
+/* ---------- Estadísticas ---------- */
+#facturacion .fac-stats { margin-top: 1.25rem; margin-bottom: 1.25rem; }
+
+#facturacion .fac-stat {
+    position: relative;
+    height: 100%;
+    padding: 1.2rem 1.25rem 1.1rem;
+    background: var(--bs-body-bg);
+    border: 1px solid var(--line);
+    border-radius: var(--r-lg);
+    transition: transform 0.3s var(--ease), box-shadow 0.3s var(--ease),
+                border-color 0.3s var(--ease);
+}
+#facturacion .fac-stat:hover {
+    transform: translateY(-3px);
+    box-shadow: var(--lift);
+    border-color: var(--bs-secondary-color);
+}
+
+#facturacion .fac-stat-ico {
+    position: absolute;
+    top: 1rem;
+    right: 1rem;
+    width: 38px;
+    height: 38px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 0.75rem;
+    background: var(--bs-tertiary-bg);
+    color: var(--bs-secondary-color);
+    font-size: 0.95rem;
+    transition: background-color 0.3s var(--ease), color 0.3s var(--ease);
+}
+#facturacion .fac-stat:hover .fac-stat-ico {
+    background: var(--bs-body-color);
+    color: var(--bs-body-bg);
+}
+
+#facturacion .fac-stat-label {
+    padding-right: 3rem;
+    font-size: 0.9rem;
+    font-weight: 500;
+    color: var(--bs-secondary-color);
+}
+#facturacion .fac-stat-valor {
+    margin: 0.7rem 0 0.4rem;
+    font-size: 2.2rem;
+    font-weight: 700;
+    line-height: 1;
+    letter-spacing: -0.04em;
+    font-variant-numeric: tabular-nums;
+}
+#facturacion .fac-stat-valor small {
+    font-size: 1rem;
+    font-weight: 500;
+    letter-spacing: 0;
+    color: var(--bs-secondary-color);
+}
+#facturacion .fac-stat-valor.sk { display: inline-block; width: 3.5rem; height: 2.2rem; }
+#facturacion .fac-stat-nota { font-size: 0.85rem; color: var(--bs-secondary-color); }
+#facturacion .fac-stat-nota .ok { color: var(--ok); font-weight: 600; }
+
+#facturacion .fac-toolbar { margin-top: 1rem; }
+#facturacion .fac-search .form-control:focus-visible,
+#facturacion .fac-filtros .btn:focus-visible {
+    outline: 3px solid color-mix(in srgb, var(--bs-body-color) 25%, transparent);
+    outline-offset: 2px;
+}
+
+/* ---------- Barra de herramientas ---------- */
+/* z-index: evita que la tabla (animada) tape los menús desplegables */
+#facturacion .fac-toolbar {
+    position: relative;
+    z-index: 20;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem;
+    margin-bottom: 0.9rem;
+}
+
+#facturacion .fac-search { position: relative; flex: 1 1 280px; min-width: 0; }
+#facturacion .fac-search > i {
+    position: absolute;
+    left: 1rem;
+    top: 50%;
+    transform: translateY(-50%);
+    font-size: 0.9rem;
+    color: var(--bs-secondary-color);
+    pointer-events: none;
+}
+#facturacion .fac-search .form-control {
+    padding: 0.8rem 1rem 0.8rem 2.6rem;
+    font-size: 1rem;
+    color: var(--bs-body-color);
+    background-color: var(--tono-oscuro);
+    border: 1px solid var(--bs-border-color);
+    border-radius: var(--r-md);
+    transition: background-color 0.2s var(--ease), border-color 0.2s var(--ease),
+                box-shadow 0.2s var(--ease);
+}
+#facturacion .fac-search .form-control:hover { background-color: var(--tono-oscuro-hover); }
+#facturacion .fac-search .form-control:focus {
+    background-color: var(--tono-oscuro);
+    border-color: var(--bs-body-color);
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--bs-body-color) 10%, transparent);
+}
+
+#facturacion .fac-filtros { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+
+#facturacion .fac-filtros > .dropdown > .btn,
+#facturacion .fac-limpiar {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.55rem;
+    padding: 0.75rem 1.05rem;
+    font-size: 0.98rem;
+    color: var(--bs-body-color);
+    background-color: var(--tono-oscuro);
+    border: 1px solid var(--bs-border-color);
+}
+#facturacion .fac-filtros > .dropdown > .btn:hover,
+#facturacion .fac-limpiar:hover:not(:disabled) {
+    background-color: var(--tono-oscuro-hover);
+    color: var(--bs-body-color);
+    border-color: var(--bs-border-color);
+}
+#facturacion .fac-filtros > .dropdown > .btn.show,
+#facturacion .fac-filtros > .dropdown > .btn.activo { border-color: var(--bs-body-color); }
+#facturacion .fac-limpiar:disabled { opacity: 0.45; cursor: not-allowed; }
+#facturacion .fac-filtros .btn > i { font-size: 0.85rem; color: var(--bs-secondary-color); }
+
+#facturacion .fac-dd-valor {
+    padding: 0.12rem 0.55rem;
+    border-radius: 999px;
+    background: var(--bs-body-color);
+    color: var(--bs-body-bg);
+    font-size: 0.76rem;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+/* Menús */
+#facturacion .dropdown-menu {
+    --bs-dropdown-link-active-bg: var(--bs-tertiary-bg);
+    --bs-dropdown-link-active-color: var(--bs-body-color);
+    min-width: 15rem;
+    padding: 0.4rem;
+    border: 1px solid var(--line);
+    border-radius: var(--r-md);
+    box-shadow: var(--lift);
+}
+#facturacion .dropdown-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0.55rem 0.75rem;
+    border-radius: 0.5rem;
+    font-size: 0.95rem;
+}
+#facturacion .dropdown-item .fa-check { font-size: 0.78rem; opacity: 0; }
+#facturacion .dropdown-item.selected { font-weight: 600; background: var(--bs-tertiary-bg); }
+#facturacion .dropdown-item.selected .fa-check { opacity: 1; }
+
+#facturacion .fac-fecha-custom {
+    display: grid;
+    gap: 0.3rem;
+    margin-top: 0.4rem;
+    padding: 0.7rem 0.75rem 0.4rem;
+    border-top: 1px solid var(--line);
+}
+#facturacion .fac-fecha-custom[hidden] { display: none; }
+#facturacion .fac-fecha-custom .form-label {
+    margin: 0.3rem 0 0;
+    font-size: 0.82rem;
+    font-weight: 500;
+    color: var(--bs-secondary-color);
+}
+
+
+/* ---------- Resumen ---------- */
+#facturacion .fac-resumen { margin-bottom: 0.6rem; font-size: 0.92rem; color: var(--bs-secondary-color); }
+
+/* ---------- Paginación ---------- */
+#facturacion .fac-pie {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    margin-top: 1rem;
+}
+#facturacion .fac-pie[hidden] { display: none; }
+#facturacion .fac-info { font-size: 0.92rem; color: var(--bs-secondary-color); }
+#facturacion .fac-pie-der { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; }
+
+#facturacion .fac-pie .form-select {
+    width: auto;
+    padding: 0.5rem 2.2rem 0.5rem 0.9rem;
+    font-size: 0.92rem;
+    color: var(--bs-body-color);
+    background-color: var(--tono-oscuro);
+    border: 1px solid var(--bs-border-color);
+    border-radius: var(--r-md);
+}
+#facturacion .fac-pie .form-select:focus {
+    border-color: var(--bs-body-color);
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--bs-body-color) 10%, transparent);
+}
+
+#facturacion .pagination {
+    --bs-pagination-color: var(--bs-body-color);
+    --bs-pagination-bg: var(--tono-oscuro);
+    --bs-pagination-border-color: var(--bs-border-color);
+    --bs-pagination-hover-color: var(--bs-body-color);
+    --bs-pagination-hover-bg: var(--tono-oscuro-hover);
+    --bs-pagination-hover-border-color: var(--bs-border-color);
+    --bs-pagination-focus-color: var(--bs-body-color);
+    --bs-pagination-focus-bg: var(--tono-oscuro-hover);
+    --bs-pagination-focus-box-shadow: 0 0 0 3px color-mix(in srgb, var(--bs-body-color) 15%, transparent);
+    --bs-pagination-active-color: var(--bs-body-bg);
+    --bs-pagination-active-bg: var(--bs-body-color);
+    --bs-pagination-active-border-color: var(--bs-body-color);
+    --bs-pagination-disabled-color: var(--bs-secondary-color);
+    --bs-pagination-disabled-bg: var(--tono-oscuro);
+    --bs-pagination-disabled-border-color: var(--bs-border-color);
+    --bs-pagination-padding-x: 0.8rem;
+    --bs-pagination-padding-y: 0.4rem;
+    --bs-pagination-border-radius: 0.5rem;
+}
+
+
+/* ---------- Responsive ---------- */
+@media (max-width: 767.98px) {
+    #facturacion .fac-stat { padding: 1rem; }
+    #facturacion .fac-stat-label { padding-right: 0; font-size: 0.85rem; }
+    #facturacion .fac-stat-valor { margin: 0.5rem 0 0.3rem; font-size: 1.8rem; }
+    #facturacion .fac-stat-nota { font-size: 0.78rem; }
+    #facturacion .fac-stat-ico { display: none; }
+
+    #facturacion .fac-filtros { width: 100%; }
+    #facturacion .fac-filtros > .dropdown { flex: 1 1 calc(50% - 0.25rem); min-width: 0; }
+    #facturacion .fac-filtros > .dropdown > .btn { width: 100%; min-height: 46px; }
+    #facturacion .fac-limpiar { flex: 1 1 100%; justify-content: center; min-height: 46px; }
+    #facturacion .dropdown-menu { min-width: min(15rem, calc(100vw - 2rem)); }
+    #facturacion .fac-pie { flex-direction: column; align-items: stretch; }
+    #facturacion .fac-pie-der { justify-content: space-between; }
+}
+
+/* Enlace de texto (mensaje "sin resultados") */
+#facturacion .fac-link {
+    display: inline;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--bs-body-color);
+    font-size: 0.9rem;
+    font-weight: 600;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    cursor: pointer;
+}
+#facturacion .fac-link:hover { color: var(--bs-secondary-color); }

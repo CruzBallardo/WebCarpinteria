@@ -121,7 +121,7 @@
             <p class="border rounded p-3 mb-0" style="white-space: pre-wrap;">${esc(c.descripcion)}</p>
             <div class="mt-3">
                 <a class="btn btn-sm btn-outline-success" target="_blank" rel="noopener"
-                   href="https://wa.me/${esc(tel)}?text=${encodeURIComponent('Hola ' + c.nombre + ', te escribimos de Hermanos Barrientos sobre tu cotización 6767.\n\nEsto fue lo que nos solicitaste:\n"' + String(c.descripcion || '').trim().replace(/\s+/g, ' ').slice(0, 500) + '"')}">
+                   href="https://wa.me/${esc(tel)}?text=${encodeURIComponent('Hola ' + c.nombre + ', te escribimos de Hermanos Barrientos sobre tu cotización.\n\nEsto fue lo que nos solicitaste:\n"' + String(c.descripcion || '').trim().replace(/\s+/g, ' ').slice(0, 500) + '"')}">
                     <i class="fa-brands fa-whatsapp me-1"></i> Responder por WhatsApp
                 </a>
             </div>`;
