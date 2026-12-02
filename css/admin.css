@@ -1790,8 +1790,10 @@ label[for="foto1"]::after {
     transition: border-color 0.2s var(--ease), background-color 0.2s var(--ease),
                 transform 0.2s var(--ease);
 }
-#cotizaciones .cot-stat:hover { background: var(--bs-tertiary-bg); transform: translateY(-2px); }
-#cotizaciones .cot-stat.activo { background: var(--bs-tertiary-bg); border-color: var(--bs-body-color); }
+#cotizaciones .cot-stat { -webkit-tap-highlight-color: transparent; }
+@media (hover: hover) {
+    #cotizaciones .cot-stat:hover { transform: translateY(-2px); }
+}
 #cotizaciones .cot-stat:focus-visible {
     outline: 3px solid color-mix(in srgb, var(--bs-body-color) 25%, transparent);
     outline-offset: 2px;

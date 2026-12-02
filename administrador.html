@@ -535,23 +535,22 @@
 </section>
 
         <!-- Modal detalle de cotización -->
-        <div class="modal fade" id="modalCotizacion" tabindex="-1" aria-hidden="true">
-            <div class="modal-dialog modal-dialog-centered modal-lg">
-                <div class="modal-content">
-                    <div class="modal-header">
-                        <h2 class="modal-title h5">Detalle de la cotización</h2>
-                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
-                    </div>
-                    <div class="modal-body" id="cotDetalle"></div>
-                    <div class="modal-footer">
-                        <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Cerrar</button>
-                        <button type="button" class="btn btn-sm btn-success" id="btnEstadoModal"></button>
-                    </div>
-                </div>
+
+<div class="modal fade" id="modalCotizacion" tabindex="-1" aria-labelledby="modalCotizacionTitulo" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-scrollable modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 class="modal-title h5 fw-bold" id="modalCotizacionTitulo">Detalle de la cotización</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
             </div>
+            <div class="modal-body" id="cotDetalle"></div>
         </div>
+    </div>
+</div>
 
 <hr>
+
+<!-- Facturación -->
 
         <section id="facturacion" class="mb-5">
             <div class="d-flex justify-content-between align-items-start flex-wrap gap-2">
