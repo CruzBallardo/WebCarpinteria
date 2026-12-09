@@ -364,7 +364,7 @@ section[id], #inicio { scroll-margin-top: 56px; }
     footer { text-align: center; }
     footer .d-flex { justify-content: center; }
 }
-html, body { overflow-x: hidden; }
+/* html, body { overflow-x: hidden; } */
 
 /* Zonas táctiles cómodas en el footer */
 footer ul li a { display: inline-block; padding: .35rem 0; }
