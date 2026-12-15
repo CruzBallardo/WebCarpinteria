@@ -331,7 +331,7 @@
 /* wasap mensaje automatico boton cotizar y eso xd */
 (() => {
     // Lada del país + número, sin "+" ni espacios. Ejemplo México: 522941234567
-    const WHATSAPP = '522881365234';
+    const WHATSAPP = '522881078477';
     const wa = msg => `https://wa.me/${WHATSAPP}` + (msg ? `?text=${encodeURIComponent(msg)}` : '');
 
     // Se expone para que el listener del modal (arriba) pueda usarlo
