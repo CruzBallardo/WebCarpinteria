@@ -5,6 +5,11 @@
     --status-closed: #FF3B30;
 }
 
+/* Compensar la altura del header sticky al navegar a una sección */
+section[id] {
+    scroll-margin-top: 140px; /* ajusta según la altura real de tu header */
+}
+
 html { scroll-behavior: smooth; }
 
 /* Navbar con efecto blur */
